@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Base black modern layered shape (leaf / folded sheets) -->
+    <path
+        android:fillColor="#1A1A1A"
+        android:pathData="M54,26 c15.46,0 28,12.54 28,28 c0,15.46 -12.54,28 -28,28 c-15.46,0 -28,-12.54 -28,-28 c0,0 11.2,0 16.8,-5.6 c5.6,-5.6 11.2,-22.4 11.2,-22.4 Z" />
+    <!-- Secondary overlapping dark charcoal layer -->
+    <path
+        android:fillColor="#3A3A3F"
+        android:pathData="M54,26 c0,0 -3.73,13.07 -11.2,20.53 c-7.47,7.47 -16.8,7.47 -16.8,7.47 c0,0 11.2,11.2 28,11.2 c15.46,0 28,-12.54 28,-28 c0,-10.27 -5.53,-19.2 -13.81,-23.95 l-4.85,5.28 Z" />
+    <!-- Sharp elegant negative space accent line -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M38,42 L68,72" />
+</vector>

@@ -1,0 +1,6 @@
+{
+  "name": "Simple Notes",
+  "description": "A minimal, beautifully designed note-taking app with Material 3 styling, Room Database for offline notes, and a secure Recycle Bin to restore or permanently delete notes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
