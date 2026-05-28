@@ -5,6 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -144,18 +149,28 @@ fun NotesAppContent(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Description,
-                                contentDescription = "App Icon Logo",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
+                            Text(
+                                text = "N",
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier
+                                    .background(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .testTag("app_logo_text")
                             )
                             Text(
                                 text = if (currentScreen == Screen.NOTES) "Simple Notes" else "Recycle Bin",
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleLarge
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     },
@@ -211,10 +226,12 @@ fun NotesAppContent(
             }
         },
         floatingActionButton = {
-            if (currentScreen == Screen.NOTES) {
+            if (currentScreen == Screen.NOTES && activeEditingNote == null && !isCreatingNote) {
                 ExtendedFloatingActionButton(
                     onClick = { isCreatingNote = true },
-                    modifier = Modifier.testTag("add_note_button"),
+                    modifier = Modifier
+                        .padding(bottom = 16.dp)
+                        .testTag("add_note_button"),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     icon = { Icon(Icons.Default.Add, contentDescription = "Add") },
@@ -342,8 +359,21 @@ fun NotesAppContent(
             // Edit Note Overlay Sheet/Modal Dialog
             AnimatedVisibility(
                 visible = (activeEditingNote != null || isCreatingNote),
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                enter = slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+                ),
+                exit = slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 120)
+                ),
                 modifier = Modifier.fillMaxSize()
             ) {
                 NoteComposerOverlay(
@@ -681,98 +711,157 @@ fun NoteComposerOverlay(
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 
-                // Form field inputs
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    placeholder = { Text("Title", fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
-                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("composer_title_input"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = selectedColors.text,
-                        unfocusedTextColor = selectedColors.text
-                    )
-                )
+                var currentTab by remember { mutableStateOf(0) }
+                
+                AnimatedContent(
+                    targetState = currentTab,
+                    transitionSpec = {
+                        val enterAnim = if (targetState > initialState) {
+                            slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { it } + fadeIn(animationSpec = tween(120))
+                        } else {
+                            slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { -it } + fadeIn(animationSpec = tween(120))
+                        }
+                        val exitAnim = if (targetState > initialState) {
+                            slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { -it } + fadeOut(animationSpec = tween(120))
+                        } else {
+                            slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMedium)) { it } + fadeOut(animationSpec = tween(120))
+                        }
+                        enterAnim.togetherWith(exitAnim)
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "composer_tabs"
+                ) { tabIndex ->
+                    if (tabIndex == 0) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Form field inputs
+                            OutlinedTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                placeholder = { Text("Title", fontSize = 20.sp, fontWeight = FontWeight.SemiBold) },
+                                textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("composer_title_input"),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTextColor = selectedColors.text,
+                                    unfocusedTextColor = selectedColors.text
+                                )
+                            )
+                            
+                            HorizontalDivider(
+                                color = selectedColors.text.copy(alpha = 0.12f),
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                            
+                            OutlinedTextField(
+                                value = content,
+                                onValueChange = { content = it },
+                                placeholder = { Text("Write something beautiful...") },
+                                textStyle = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .testTag("composer_content_input"),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTextColor = selectedColors.text,
+                                    unfocusedTextColor = selectedColors.text
+                                )
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Select Background Color",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = selectedColors.text,
+                                modifier = Modifier.padding(bottom = 24.dp)
+                            )
+                            
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                NoteColors.availableIndices.forEach { index ->
+                                    val targetPal = NoteColors.getColorsForIndex(index, isDarkTheme)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clickable { selectedColorIndex = index }
+                                            .testTag("color_option_$index"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(targetPal.bg)
+                                                .border(
+                                                    BorderStroke(
+                                                        width = if (selectedColorIndex == index) 2.dp else 1.dp,
+                                                        color = if (selectedColorIndex == index) MaterialTheme.colorScheme.primary else targetPal.text.copy(
+                                                            alpha = 0.3f
+                                                        )
+                                                    ),
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (selectedColorIndex == index) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Checked",
+                                                    tint = if (index != 0 || isDarkTheme) targetPal.text else MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 
                 HorizontalDivider(
                     color = selectedColors.text.copy(alpha = 0.12f),
                     thickness = 1.dp,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
-                
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    placeholder = { Text("Write something beautiful...") },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .testTag("composer_content_input"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color.Transparent,
-                        unfocusedBorderColor = Color.Transparent,
-                        focusedTextColor = selectedColors.text,
-                        unfocusedTextColor = selectedColors.text
-                    )
-                )
-                
-                // Color Picker Row supporting M3 48dp target budgets
-                Text(
-                    text = "Select Background Color",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = selectedColors.text.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+
+                TabRow(
+                    selectedTabIndex = currentTab,
+                    containerColor = Color.Transparent,
+                    contentColor = selectedColors.text,
+                    divider = {}
                 ) {
-                    NoteColors.availableIndices.forEach { index ->
-                        val targetPal = NoteColors.getColorsForIndex(index, isDarkTheme)
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable { selectedColorIndex = index }
-                                .testTag("color_option_$index"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(targetPal.bg)
-                                    .border(
-                                        BorderStroke(
-                                            width = if (selectedColorIndex == index) 2.dp else 1.dp,
-                                            color = if (selectedColorIndex == index) MaterialTheme.colorScheme.primary else targetPal.text.copy(
-                                                alpha = 0.3f
-                                            )
-                                        ),
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selectedColorIndex == index) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Checked",
-                                        tint = if (index != 0 || isDarkTheme) targetPal.text else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Tab(
+                        selected = currentTab == 0,
+                        onClick = { currentTab = 0 },
+                        text = { Text("Note", fontWeight = FontWeight.SemiBold) },
+                        icon = { Icon(Icons.Default.EditNote, contentDescription = "Edit Note") }
+                    )
+                    Tab(
+                        selected = currentTab == 1,
+                        onClick = { currentTab = 1 },
+                        text = { Text("Colours", fontWeight = FontWeight.SemiBold) },
+                        icon = { Icon(Icons.Default.Palette, contentDescription = "Select Color") }
+                    )
                 }
             }
         }
